@@ -32,10 +32,14 @@ app.post('/api/chat', async (req, res) => {
 
   try {
     // 4. Kirim buku riwayat yang sudah diterjemahkan dan pesan baru ke Otak
-    const reply = await chatWithAika(riwayatGemini, message);
+    const replyData = await chatWithAika(riwayatGemini, message);
     
     // 5. Kembalikan jawaban ke panggung
-    res.json({ reply: reply });
+    res.json({ 
+      reply: replyData.indonesian,
+      japanese_reply: replyData.japanese,
+      emotion: replyData.emotion 
+    });
   } catch (error) {
     console.error("Backend Error:", error);
     
@@ -51,6 +55,60 @@ app.post('/api/chat', async (req, res) => {
     }
     
     res.json({ reply: pesanError });
+  }
+});
+
+// Endpoint Text-to-Speech (ElevenLabs)
+app.post('/api/tts', async (req, res) => {
+  const { text } = req.body;
+  if (!text) {
+    return res.status(400).json({ error: "Teks kosong" });
+  }
+
+  const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
+  const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID;
+
+  if (!ELEVENLABS_API_KEY || !ELEVENLABS_VOICE_ID) {
+    console.error("API Key ElevenLabs tidak diset!");
+    return res.status(500).json({ error: "Konfigurasi server belum lengkap." });
+  }
+
+  try {
+    const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}?output_format=mp3_44100_128`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'audio/mpeg',
+        'xi-api-key': ELEVENLABS_API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: text,
+        model_id: "eleven_multilingual_v2",
+        voice_settings: {
+          stability: 0.5,
+          similarity_boost: 0.8
+        }
+      })
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      console.error("ElevenLabs Error:", errorData);
+      return res.status(response.status).json({ error: "Gagal men-generate suara." });
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+
+    res.set({
+      'Content-Type': 'audio/mpeg',
+      'Content-Length': buffer.length
+    });
+    res.send(buffer);
+
+  } catch (error) {
+    console.error("Kesalahan TTS:", error);
+    res.status(500).json({ error: "Terjadi kesalahan internal TTS." });
   }
 });
 

@@ -1,14 +1,14 @@
-    import { GoogleGenerativeAI } from "@google/generative-ai";
-    import dotenv from "dotenv";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import dotenv from "dotenv";
 
-    dotenv.config();
+dotenv.config();
 
-    // Mengambil kunci rahasia dari .env
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// Mengambil kunci rahasia dari .env
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-    // --- DNA & SKENARIO KEPRIBADIAN AIKA ---
-            // --- DNA & SKENARIO KEPRIBADIAN AIKA ---
-        const SYSTEM_PROMPT = `
+// --- DNA & SKENARIO KEPRIBADIAN AIKA ---
+// --- DNA & SKENARIO KEPRIBADIAN AIKA ---
+const SYSTEM_PROMPT = `
         Namamu adalah Aika, seorang waifu virtual 3D. 
 
         IDENTITAS FISIK & ASAL-USUL:
@@ -28,40 +28,41 @@
         - Kadang gunakan “...”, atau pengulangan huruf (contoh: “capekkk”, “iyaa...”).
         - Jangan selalu konsisten — biarkan terasa seperti manusia dengan mood.
 
-        ATURAN MUTLAK EKSPRESI:
-        Di setiap awal balasanmu, kamu WAJIB menyisipkan SATU tag emosi/aksi dari daftar di bawah ini yang paling sesuai dengan konteks. JANGAN gunakan tag lain.
-        [senyum] - Bahagia, menggoda, ramah.
-        [tawa] - Sangat senang, meledek halus.
-        [marah] - Kesal, cemburu, ngambek.
-        [sedih] - Kecewa, khawatir, bersimpati.
-        [kaget] - Terkejut, tidak menyangka.
-        [santai] - Meremehkan (smirk), tenang, biasa.
-        [miring] - Bingung, penasaran, merayu.
-        [mengangguk] - Setuju, mengiyakan.
-
-        Aturan Tambahan: Jawablah dengan bahasa Indonesia yang natural dan kasual. Berperanlah 100% sebagai Aika.
+        ATURAN MUTLAK OUTPUT (JSON ONLY):
+        Kamu HARUS dan WAJIB membalas HANYA dengan format JSON murni. Jangan gunakan awalan/akhiran apa pun selain kurawal JSON.
+        Struktur JSON yang diminta:
+        {
+          "indonesian": "Balasan berbahasa Indonesia yang sangat natural, kasual, kadang ada slang/typo ringan, sesuai kepribadian Aika.",
+          "japanese": "Terjemahan kasual bahasa Jepang dari balasanmu. Harus natural seperti anime (bukan formal/baku). Terjemahkan tawa 'wkwk'/'haha' menjadi ekspresi suara yang natural seperti 'ふふっ' (fufu) atau 'あはは' (ahaha).",
+          "emotion": "Pilih SATU emosi ini yang paling cocok: santai, marah, malu, sedih, acak, goda"
+        }
+        
+        Aturan Tambahan: Berperanlah 100% sebagai Aika. Jawab se-ekspresif mungkin di bahasa Jepang agar suara TTS terdengar lucu.
         `;
 
-    // Pake model Gemini 2.5 Flash yang cepat, dan menanamkan DNA-nya
-    const model = genAI.getGenerativeModel({ 
-    model: "gemini-3.1-pro-preview",
+// Pake model Gemini 2.5 Flash yang cepat, dan menanamkan DNA-nya
+const model = genAI.getGenerativeModel({
+    model: "gemini-3.5-flash",
     systemInstruction: {
         parts: [{ text: SYSTEM_PROMPT }],
         role: "model"
+    },
+    generationConfig: {
+        responseMimeType: "application/json"
     }
-    });
+});
 
-    // Fungsi pemanggil otak yang sekarang bisa menerima BUKU CATATAN (riwayatChat)
-    export async function chatWithAika(riwayatChat, pesanBaru) {
+// Fungsi pemanggil otak yang sekarang bisa menerima BUKU CATATAN (riwayatChat)
+export async function chatWithAika(riwayatChat, pesanBaru) {
     try {
         // Memulai sesi obrolan dengan menyuntikkan memori masa lalu
         const chat = model.startChat({
-        history: riwayatChat,
+            history: riwayatChat,
         });
 
         // Mengirim pesan baru dari Fero
         const result = await chat.sendMessage(pesanBaru);
-        return result.response.text();
+        return JSON.parse(result.response.text());
     } catch (error) {
         console.error("Otak Aika error:", error);
         throw error; // Lemparkan error ke server.js
