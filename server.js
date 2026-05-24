@@ -58,56 +58,33 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-// Endpoint Text-to-Speech (ElevenLabs)
+// Endpoint Text-to-Speech (VOICEVOX)
 app.post('/api/tts', async (req, res) => {
   const { text } = req.body;
   if (!text) {
     return res.status(400).json({ error: "Teks kosong" });
   }
 
-  const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
-  const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID;
-
-  if (!ELEVENLABS_API_KEY || !ELEVENLABS_VOICE_ID) {
-    console.error("API Key ElevenLabs tidak diset!");
-    return res.status(500).json({ error: "Konfigurasi server belum lengkap." });
-  }
-
   try {
-    const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVENLABS_VOICE_ID}?output_format=mp3_44100_128`, {
-      method: 'POST',
-      headers: {
-        'Accept': 'audio/mpeg',
-        'xi-api-key': ELEVENLABS_API_KEY,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        text: text,
-        model_id: "eleven_multilingual_v2",
-        voice_settings: {
-          stability: 0.5,
-          similarity_boost: 0.8
-        }
-      })
-    });
-
+    // Memanggil API publik Voicevox (Speaker ID: 8 untuk Kasugabe Tsumugi)
+    const response = await fetch(`https://api.tts.quest/v3/voicevox/synthesis?text=${encodeURIComponent(text)}&speaker=8`);
+    
     if (!response.ok) {
       const errorData = await response.text();
-      console.error("ElevenLabs Error:", errorData);
+      console.error("Voicevox Error:", errorData);
       return res.status(response.status).json({ error: "Gagal men-generate suara." });
     }
 
-    const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const data = await response.json();
 
-    res.set({
-      'Content-Type': 'audio/mpeg',
-      'Content-Length': buffer.length
+    // Mengembalikan URL streaming MP3 langsung ke frontend
+    // Jadi backend tidak perlu mendownload file audio yang berat
+    res.json({
+      audioUrl: data.mp3StreamingUrl || data.mp3DownloadUrl || data.wavDownloadUrl
     });
-    res.send(buffer);
 
   } catch (error) {
-    console.error("Kesalahan TTS:", error);
+    console.error("Kesalahan TTS Voicevox:", error);
     res.status(500).json({ error: "Terjadi kesalahan internal TTS." });
   }
 });
