@@ -10,7 +10,7 @@ app.use(express.json());
 
 app.post('/api/chat', async (req, res) => {
   // 1. Menangkap pesan baru DAN buku riwayat dari frontend
-  const { message, history } = req.body;
+  const { message, history, location, time } = req.body;
 
   if (!message) {
     return res.status(400).json({ error: "Pesan kosong" });
@@ -28,11 +28,20 @@ app.post('/api/chat', async (req, res) => {
   // HAPUS pesan pertama jika itu dari 'model' (aturan mutlak Gemini)
   if (riwayatGemini.length > 0 && riwayatGemini[0].role === 'model') {
     riwayatGemini.shift();
-    }
+  }
 
   try {
+    // 3.5. Injeksi Kesadaran Konteks (Waktu dan Lokasi) secara diam-diam
+    let finalMessage = message;
+    if (location || time) {
+      const locStr = location ? `Lokasi saat ini: ${location}` : '';
+      const timeStr = time ? `Waktu saat ini: ${time}` : '';
+      const contextPrefix = `(INFO SISTEM UNTUKMU - ${locStr}, ${timeStr})\n\n`;
+      finalMessage = contextPrefix + message;
+    }
+
     // 4. Kirim buku riwayat yang sudah diterjemahkan dan pesan baru ke Otak
-    const replyData = await chatWithAika(riwayatGemini, message);
+    const replyData = await chatWithAika(riwayatGemini, finalMessage);
     
     // 5. Kembalikan jawaban ke panggung
     res.json({ 
