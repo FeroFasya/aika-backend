@@ -76,7 +76,7 @@ app.post('/api/tts', async (req, res) => {
 
   try {
     // Memanggil API publik Voicevox (Speaker ID: 8 untuk Kasugabe Tsumugi)
-    const response = await fetch(`https://api.tts.quest/v3/voicevox/synthesis?text=${encodeURIComponent(text)}&speaker=20`);
+    const response = await fetch(`https://api.tts.quest/v3/voicevox/synthesis?text=${encodeURIComponent(text)}&speaker=8`);
     
     if (!response.ok) {
       const errorData = await response.text();
