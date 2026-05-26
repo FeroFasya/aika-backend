@@ -9,8 +9,8 @@ app.use(cors());
 app.use(express.json());
 
 app.post('/api/chat', async (req, res) => {
-  // 1. Menangkap pesan baru DAN buku riwayat dari frontend
-  const { message, history, location, time } = req.body;
+  // 1. Menangkap pesan baru, buku riwayat, mode, dll dari frontend
+  const { message, history, mode, location, time } = req.body;
 
   if (!message) {
     return res.status(400).json({ error: "Pesan kosong" });
@@ -40,8 +40,8 @@ app.post('/api/chat', async (req, res) => {
       finalMessage = contextPrefix + message;
     }
 
-    // 4. Kirim buku riwayat yang sudah diterjemahkan dan pesan baru ke Otak
-    const replyData = await chatWithAika(riwayatGemini, finalMessage);
+    // 4. Kirim buku riwayat yang sudah diterjemahkan, pesan baru, dan mode ke Otak
+    const replyData = await chatWithAika(riwayatGemini, finalMessage, mode);
     
     // 5. Kembalikan jawaban ke panggung
     res.json({ 
