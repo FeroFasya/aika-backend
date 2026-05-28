@@ -31,12 +31,15 @@ app.post('/api/chat', async (req, res) => {
   }
 
   try {
-    // 3.5. Injeksi Kesadaran Konteks (Waktu dan Lokasi) secara diam-diam
+    // 3.5. Injeksi Kesadaran Konteks (Waktu dan Tempat) dalam format JSON
     let finalMessage = message;
     if (location || time) {
-      const locStr = location ? `Lokasi saat ini: ${location}` : '';
-      const timeStr = time ? `Waktu saat ini: ${time}` : '';
-      const contextPrefix = `(INFO SISTEM UNTUKMU - ${locStr}, ${timeStr})\n\n`;
+      const contextObj = {
+        name: "Fero", // Hardcode nama user (bisa dibuat dinamis nanti)
+        time: time || "Unknown",
+        place: location || "Room"
+      };
+      const contextPrefix = `[INFO SISTEM]: ${JSON.stringify(contextObj, null, 2)}\n\n`;
       finalMessage = contextPrefix + message;
     }
 
