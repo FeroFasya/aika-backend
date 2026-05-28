@@ -10,7 +10,7 @@ app.use(express.json());
 
 app.post('/api/chat', async (req, res) => {
   // 1. Menangkap pesan baru, buku riwayat, mode, dll dari frontend
-  const { message, history, mode, location, time } = req.body;
+  const { message, history, mode, location, time, name } = req.body;
 
   if (!message) {
     return res.status(400).json({ error: "Pesan kosong" });
@@ -35,7 +35,7 @@ app.post('/api/chat', async (req, res) => {
     let finalMessage = message;
     if (location || time) {
       const contextObj = {
-        name: "Fero", // Hardcode nama user (bisa dibuat dinamis nanti)
+        name: name || "User", // Mengambil nama dari frontend, default "User"
         time: time || "Unknown",
         place: location || "Room"
       };
