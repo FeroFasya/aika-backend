@@ -59,7 +59,7 @@ export async function chatWithAika(riwayatChat, pesanBaru, mode = 'normal') {
 
         // Inisialisasi model secara dinamis dengan prompt yang sesuai
         const model = genAI.getGenerativeModel({
-            model: "gemini-3.1-flash-lite",
+            model: "gemini-3.5-flash-lite",
             systemInstruction: {
                 parts: [{ text: activePrompt }],
                 role: "model"
