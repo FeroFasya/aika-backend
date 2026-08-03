@@ -3,8 +3,8 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-// Mengambil kunci rahasia dari .env
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// Mengambil kunci rahasia dari .env (saat ini dinonaktifkan untuk bereksperimen dengan DeepSeek)
+// const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 // --- DNA & SKENARIO KEPRIBADIAN AIKA ---
 // --- DNA & SKENARIO KEPRIBADIAN AIKA ---
@@ -57,26 +57,70 @@ export async function chatWithAika(riwayatChat, pesanBaru, mode = 'normal') {
         // Pilih prompt berdasarkan mode yang dikirim frontend
         const activePrompt = mode === 'learn' ? SYSTEM_PROMPT_LEARN : SYSTEM_PROMPT_NORMAL;
 
-        // Inisialisasi model secara dinamis dengan prompt yang sesuai
+        /* ==== VERSI GEMINI (DINONAKTIFKAN SEMENTARA) ====
         const model = genAI.getGenerativeModel({
             model: "gemini-3.5-flash-lite",
-            systemInstruction: {
-                parts: [{ text: activePrompt }],
-                role: "model"
-            },
-            generationConfig: {
-                responseMimeType: "application/json"
-            }
+            systemInstruction: { parts: [{ text: activePrompt }], role: "model" },
+            generationConfig: { responseMimeType: "application/json" }
         });
-
-        // Memulai sesi obrolan dengan menyuntikkan memori masa lalu
-        const chat = model.startChat({
-            history: riwayatChat,
-        });
-
-        // Mengirim pesan baru dari Fero
+        const chat = model.startChat({ history: riwayatChat });
         const result = await chat.sendMessage(pesanBaru);
         return JSON.parse(result.response.text());
+        ================================================= */
+
+        // ==== VERSI DEEPSEEK-V4-FLASH (EKSPERIMEN HUGGING FACE) ====
+        
+        // 1. Siapkan format pesan ala OpenAI
+        const messages = [
+            { role: "system", content: activePrompt }
+        ];
+
+        // 2. Terjemahkan memori obrolan dari format Gemini ke format OpenAI
+        if (riwayatChat && riwayatChat.length > 0) {
+            riwayatChat.forEach(chat => {
+                messages.push({
+                    role: chat.role === 'model' ? 'assistant' : 'user',
+                    content: chat.parts[0].text
+                });
+            });
+        }
+
+        // 3. Masukkan pesan baru dari Fero
+        messages.push({
+            role: "user",
+            content: pesanBaru
+        });
+
+        // 4. Lakukan pemanggilan API ke Hugging Face Endpoint
+        const response = await fetch("https://q5dh1rfszfym23hj.us-east-2.aws.endpoints.huggingface.cloud/v1/chat/completions", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                // authorization tidak wajib karena endpoint publik (api_key="not-needed")
+            },
+            body: JSON.stringify({
+                model: "deepseek-ai/DeepSeek-V4-Flash-0731",
+                messages: messages,
+                temperature: 1.0,
+                top_p: 0.95
+                // Kita kosongkan reasoning_effort agar model menjawab dengan super cepat tanpa mode berfikir lama.
+            })
+        });
+
+        if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(`DeepSeek API Error: ${response.status} - ${errText}`);
+        }
+
+        const data = await response.json();
+        let replyText = data.choices[0].message.content;
+
+        // 5. Bersihkan tag markdown JSON jika model secara acak menambahkannya
+        // Hapus "```json" di awal dan "```" di akhir teks
+        replyText = replyText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+
+        return JSON.parse(replyText);
+
     } catch (error) {
         console.error("Otak Aika error:", error);
         throw error; // Lemparkan error ke server.js
