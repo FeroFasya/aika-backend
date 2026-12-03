@@ -1,10 +1,10 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 
 dotenv.config();
 
 // Mengambil kunci rahasia dari .env
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 // --- DNA & SKENARIO KEPRIBADIAN AIKA ---
 // --- DNA & SKENARIO KEPRIBADIAN AIKA ---
@@ -51,32 +51,46 @@ const SYSTEM_PROMPT_LEARN = `
         }
 `;
 
+const AIKA_RESPONSE_SCHEMA = {
+    type: Type.OBJECT,
+    properties: {
+        indonesian: { type: Type.STRING },
+        japanese: { type: Type.STRING },
+        emotion: {
+            type: Type.STRING,
+            enum: ["santai", "marah", "malu", "sedih", "acak", "goda"]
+        }
+    },
+    required: ["indonesian", "japanese", "emotion"]
+};
+
 // Fungsi pemanggil otak yang sekarang bisa menerima BUKU CATATAN (riwayatChat), pesan, dan MODE
 export async function chatWithAika(riwayatChat, pesanBaru, mode = 'normal') {
     try {
-        // Pilih prompt berdasarkan mode yang dikirim frontend
+        // Pilih prompt dan level berpikir berdasarkan mode yang dikirim frontend
         const activePrompt = mode === 'learn' ? SYSTEM_PROMPT_LEARN : SYSTEM_PROMPT_NORMAL;
+        const thinkingLevel = mode === 'learn' ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL;
 
-        // Inisialisasi model secara dinamis dengan prompt yang sesuai
-        const model = genAI.getGenerativeModel({
+        // Memulai sesi obrolan dengan menyuntikkan memori masa lalu dan konfigurasi terstruktur
+        const chat = ai.chats.create({
             model: "gemini-3.5-flash-lite",
-            systemInstruction: {
-                parts: [{ text: activePrompt }],
-                role: "model"
-            },
-            generationConfig: {
-                responseMimeType: "application/json"
+            history: riwayatChat,
+            config: {
+                systemInstruction: activePrompt,
+                responseMimeType: "application/json",
+                responseSchema: AIKA_RESPONSE_SCHEMA,
+                thinkingConfig: {
+                    thinkingLevel
+                }
             }
         });
 
-        // Memulai sesi obrolan dengan menyuntikkan memori masa lalu
-        const chat = model.startChat({
-            history: riwayatChat,
-        });
-
         // Mengirim pesan baru dari Fero
-        const result = await chat.sendMessage(pesanBaru);
-        return JSON.parse(result.response.text());
+        const response = await chat.sendMessage({ message: pesanBaru });
+        if (!response.text) {
+            throw new Error("Respons kosong dari Gemini");
+        }
+        return JSON.parse(response.text);
     } catch (error) {
         console.error("Otak Aika error:", error);
         throw error; // Lemparkan error ke server.js
